@@ -3,7 +3,31 @@
 
 {% block content %}
 
-    <h1>Welcome, {{ user["username"] }}</h1>
-    <p>Lorem Lipsum</p>
+    <h1>Welcome to the Forum, {{ user["username"] }}</h1>
+
+        <form method="get" action="/search">
+            <label for="q">Search Posts</label>
+            <input id="q" name="q" type="search">
+            <button type="submit">Search</button>
+        </form>
+
+        <h2>New Post</h2>
+        <form method="post" action="/posts">
+            <label for="title">Title</label>
+            <input id="title" name="title" required>
+            <label for="body">Body</label>
+            <textarea id="body" name="body" rows="5" required></textarea>
+            <button type="submit">Post</button>
+        </form>
+
+        <h2>All posts</h2>
+        {% for post in posts %}
+            <article>
+                <h3><a href="/posts/{{ post['id'] }}">{{ post["title"] }}</a></h3>
+                <p>by {{ post["username"] }} on {{ post["created_at"] }}</p>
+            </article>
+        {% else %}
+            <p>No posts yet.</p>
+        {% endfor %}
 
 {% endblock %}

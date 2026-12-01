@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ post["title"] }} | Forum{% endblock %}
+
+{% block content %}
+
+    <p><a href="/">Back to all posts</a></p>
+
+    <article>
+        <h1>{{ post["title"] }}</h1>
+        <p>by {{ post["username"] }} on {{ post["created_at"] }}</p>
+        <p>{{ post["body"] }}</p>
+    </article>
+
+    {% if post["user_id"] == user["id"] %}
+        <form method="post" action="/posts/{{ post['id'] }}/delete">
+            <button type="submit">Delete post</button>
+        </form>
+    {% endif %}
+
+    <h2>Comments</h2>
+    {% for comment in comments %}
+        <div>
+
+            <p>
+                <strong>{{ comment["username"] }}</strong>
+                on {{ comment["created_at"] }}
+            </p>
+            <p>
+                {{ comment["body"] }}
+            </p>
+
+            {% if comment["user_id"] == user["id"] %}
+                <form method="post" action="/posts/{{ post['id'] }}/comments/{{ comment['id'] }}/delete">
+                    <button type="submit">Delete comment</button>
+                </form>
+            {% endif %}
+
+        </div>
+        
+    {% else %}
+        <p>Be the first comment!</p>
+    {% endfor %}
+
+    <h3>Add comment</h3>
+    <form method="post" action="/posts/{{ post['id'] }}/comments">
+        <label for="body">Comment</label>
+        <textarea id="body" name="body" rows="3" required></textarea>
+        <button type="submit">Comment</button>
+    </form>
+
+    
+{% endblock %}

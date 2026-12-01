@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Search | Forum{% endblock %}
+
+{% block content %}
+
+    <p><a href="/">Back to all posts</a></p>
+
+    <h1>Results for: {{ q }}</h1>
+
+    {% for post in posts %}
+        <article>
+            <h3><a href="/posts/{{ post['id'] }}">{{ post["title"] }}</a></h3>
+            <p>by {{ post["username"] }} on {{ post["created_at"] }}</p>
+        </article>
+    {% else %}
+        <p>No posts found.</p>
+    {% endfor %}
+
+{% endblock %}
