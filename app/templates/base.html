@@ -8,6 +8,17 @@
     </head>
 
     <body>
+        <header>
+            <nav>
+                <a href="/">Forum</a>
+                {% if user %}
+                    <span>Logged in as {{ user["username"] }}</span>
+                    <form method="post" action="/logout">
+                        <button type="submit">Logout</button>
+                    </form>
+                {% endif %}
+            </nav>
+        </header>
         <main>
             {% block content %}{% endblock %}
         </main>

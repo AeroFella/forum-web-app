@@ -10,9 +10,31 @@ app.add_middleware(SessionMiddleware, secret_key="aero") #Cookies
 templates = Jinja2Templates(directory="app/templates")
 initialize_db()
 
+#Login access
+class NotLoggedIn(Exception):
+    pass
+
+@app.exception_handler(NotLoggedIn)
+async def redirect_to_login(req: Request, exc: NotLoggedIn):
+    return RedirectResponse("/login", status_code=303)
+
+def get_current_user(req: Request, db: sqlite3.Connection = Depends(get_db)):
+    user_id = req.session.get("user_id")
+    if user_id is None:
+        raise NotLoggedIn()
+
+    user = db.execute(
+        "SELECT id, username, email, role FROM users WHERE id = ?",
+        (user_id,)).fetchone()
+
+    if user is None:
+        raise NotLoggedIn()
+
+    return user
+
 @app.get("/")
-def home():
-    return {"message": "Hello forum"}
+def home(req: Request, user=Depends(get_current_user)):
+    return templates.TemplateResponse(req, "home.html", {"user": user})
 
 #Registration
 @app.get("/register")
