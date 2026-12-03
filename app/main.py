@@ -177,6 +177,8 @@ def register(
 def login_page(req: Request, registered: bool = False):
     return templates.TemplateResponse(req, "login.html", {"registered": registered})
 
+#User input now is inserted straight into the SQL query with f-string instead
+#of '?' placeholder. Password check done by sql query instead of python
 @app.post("/login")
 def login(
     req: Request,
@@ -185,10 +187,10 @@ def login(
     db: sqlite3.Connection = Depends(get_db),
 ):
     user = db.execute(
-        "SELECT * FROM users WHERE username = ?", (username,)
+        f"SELECT * FROM users WHERE username = '{username}' AND password_hash = '{password}'"
     ).fetchone()
 
-    if user is None or user["password_hash"] != password:
+    if user is None:
         return templates.TemplateResponse(
             req, "login.html",
             {"error": "Invalid username or password."},
@@ -207,12 +209,7 @@ def search(
     db: sqlite3.Connection = Depends(get_db),
 ):
     posts = db.execute(
-        """
-        SELECT posts.id, posts.title, posts.created_at, users.username
-        FROM posts JOIN users ON posts.user_id = users.id
-        WHERE posts.title LIKE ? OR posts.body LIKE ?
-        ORDER BY posts.id DESC
-        """,(f"%{q}%", f"%{q}%"),
+        f"SELECT posts.id, posts.title, posts.created_at, users.username FROM posts JOIN users ON posts.user_id = users.id WHERE posts.title LIKE '%{q}%' OR posts.body LIKE '%{q}%' ORDER BY posts.id DESC"
     ).fetchall()
     return templates.TemplateResponse(
         req, "search.html", {"user": user, "q": q, "posts": posts}
