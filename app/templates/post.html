@@ -17,6 +17,8 @@
         </form>
     {% endif %}
 
+{# safe (line 31) turns off the autoescaping in jinja2 so comments can 
+be read as html and js input #}
     <h2>Comments</h2>
     {% for comment in comments %}
         <div>
@@ -26,7 +28,7 @@
                 on {{ comment["created_at"] }}
             </p>
             <p>
-                {{ comment["body"] }}
+                {{ comment["body"] | safe }}
             </p>
 
             {% if comment["user_id"] == user["id"] or user["role"] == "admin" %}

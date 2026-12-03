@@ -1,5 +1,5 @@
 from fastapi import FastAPI, Depends, Form, Request, HTTPException
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, HTMLResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
@@ -201,6 +201,11 @@ def login(
     return RedirectResponse("/", status_code=303)
 
 #Search posts
+#Search now uses f-string for results which lets input become part of the
+#sql query so any user can add to sql queries to the database.
+#HTMLResponse now builds the HTML with f-string instead of jinja2 so
+#now no escaping occurs and users input are treated as html and js code in
+# the search.
 @app.get("/search")
 def search(
     req: Request,
@@ -211,6 +216,11 @@ def search(
     posts = db.execute(
         f"SELECT posts.id, posts.title, posts.created_at, users.username FROM posts JOIN users ON posts.user_id = users.id WHERE posts.title LIKE '%{q}%' OR posts.body LIKE '%{q}%' ORDER BY posts.id DESC"
     ).fetchall()
+    if not posts:
+        return HTMLResponse(
+            f"<h1>No Results for: {q}</h1>"
+            f"<p><a href='/'>Back to all posts</a></p>"
+        )
     return templates.TemplateResponse(
         req, "search.html", {"user": user, "q": q, "posts": posts}
     )
@@ -239,22 +249,6 @@ def profile(
     return templates.TemplateResponse(
         req, "profile.html", {"user": user, "posts": posts, "comments": comments}
     )
-
-#User API
-@app.get("/api/users/{user_id}")
-def get_user_api(
-    user_id: int,
-    user=Depends(get_current_user),
-    db: sqlite3.Connection = Depends(get_db),
-):
-    row = db.execute(
-        "SELECT id, username FROM users WHERE id = ?", (user_id,)
-    ).fetchone()
-
-    if row is None:
-        raise HTTPException(status_code=404, detail="User not found")
-
-    return {"id": row["id"], "username": row["username"]}
 
 #Logout
 @app.post("/logout")
