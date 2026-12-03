@@ -12,6 +12,7 @@
             <nav>
                 <a href="/">Forum</a>
                 {% if user %}
+                    <a href="/profile">Profile</a>
                     <span>Logged in as {{ user["username"] }}</span>
                     <form method="post" action="/logout">
                         <button type="submit">Logout</button>

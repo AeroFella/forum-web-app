@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Profile | Forum{% endblock %}
+
+{% block content %}
+
+    <h1>Your profile</h1>
+    <p>Username: {{ user["username"] }}</p>
+    <p>Email: {{ user["email"] }}</p>
+
+    <nav>
+        <a href="#posts">My posts</a> |
+        <a href="#comments">My comments</a>
+    </nav>
+    <p id="current-tab"></p>
+
+    <section id="posts-section">
+        <h2>Posts</h2>
+
+        {% for post in posts %}
+            <p><a href="/posts/{{ post['id'] }}">{{ post["title"] }}</a> ({{ post["created_at"] }})</p>
+        {% else %}
+            <p>You haven't posted yet.</p>
+        {% endfor %}
+
+    </section>
+
+    <section id="comments-section">
+        <h2>Comments</h2>
+
+        {% for comment in comments %}
+            <p>On <a href="/posts/{{ comment['post_id'] }}">{{ comment["title"] }}</a>: {{ comment["body"] }}</p>
+        {% else %}
+            <p>You haven't commented yet.</p>
+        {% endfor %}
+
+    </section>
+
+    <script src="/static/profile.js"></script>
+
+{% endblock %}

@@ -11,7 +11,7 @@
         <p>{{ post["body"] }}</p>
     </article>
 
-    {% if post["user_id"] == user["id"] %}
+    {% if post["user_id"] == user["id"] or user["role"] == "admin" %}
         <form method="post" action="/posts/{{ post['id'] }}/delete">
             <button type="submit">Delete post</button>
         </form>
@@ -29,14 +29,14 @@
                 {{ comment["body"] }}
             </p>
 
-            {% if comment["user_id"] == user["id"] %}
+            {% if comment["user_id"] == user["id"] or user["role"] == "admin" %}
                 <form method="post" action="/posts/{{ post['id'] }}/comments/{{ comment['id'] }}/delete">
                     <button type="submit">Delete comment</button>
                 </form>
             {% endif %}
 
         </div>
-        
+
     {% else %}
         <p>Be the first comment!</p>
     {% endfor %}

@@ -1,6 +1,7 @@
 from fastapi import FastAPI, Depends, Form, Request, HTTPException
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
+from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 from .database import initialize_db, get_db
 import sqlite3
@@ -8,6 +9,7 @@ import sqlite3
 app = FastAPI()
 app.add_middleware(SessionMiddleware, secret_key="aero") #Session cookie for login
 templates = Jinja2Templates(directory="app/templates")
+app.mount("/static", StaticFiles(directory="app/static"), name="static")
 initialize_db()
 
 #Login access
@@ -100,7 +102,12 @@ def delete_post(
     user=Depends(get_current_user),
     db: sqlite3.Connection = Depends(get_db),
 ):
-    db.execute("DELETE FROM posts WHERE id = ? AND user_id = ?", (post_id, user["id"]),)
+    if user["role"] == "admin":
+        db.execute("DELETE FROM posts WHERE id = ?", (post_id,))
+    else:
+        db.execute(
+            "DELETE FROM posts WHERE id = ? AND user_id = ?", (post_id, user["id"])
+        )
     db.commit()
     return RedirectResponse("/", status_code=303)
 
@@ -127,10 +134,13 @@ def delete_comment(
     user=Depends(get_current_user),
     db: sqlite3.Connection = Depends(get_db),
 ):
-    db.execute(
-        "DELETE FROM comments WHERE id = ? AND user_id = ?",
-        (comment_id, user["id"]),
-    )
+    if user["role"] == "admin":
+        db.execute("DELETE FROM comments WHERE id = ?", (comment_id,))
+    else:
+        db.execute(
+            "DELETE FROM comments WHERE id = ? AND user_id = ?",
+            (comment_id, user["id"]),
+        )
     db.commit()
     return RedirectResponse(f"/posts/{post_id}", status_code=303)
 
@@ -207,6 +217,47 @@ def search(
     return templates.TemplateResponse(
         req, "search.html", {"user": user, "q": q, "posts": posts}
     )
+
+#User profile
+@app.get("/profile")
+def profile(
+    req: Request,
+    user=Depends(get_current_user),
+    db: sqlite3.Connection = Depends(get_db),
+):
+    posts = db.execute(
+        "SELECT id, title, created_at FROM posts WHERE user_id = ? ORDER BY id DESC",
+        (user["id"],),
+    ).fetchall()
+
+    comments = db.execute(
+        """
+        SELECT comments.body, comments.created_at, comments.post_id, posts.title
+        FROM comments JOIN posts ON comments.post_id = posts.id
+        WHERE comments.user_id = ? ORDER BY comments.id DESC
+        """,
+        (user["id"],),
+    ).fetchall()
+
+    return templates.TemplateResponse(
+        req, "profile.html", {"user": user, "posts": posts, "comments": comments}
+    )
+
+#User API
+@app.get("/api/users/{user_id}")
+def get_user_api(
+    user_id: int,
+    user=Depends(get_current_user),
+    db: sqlite3.Connection = Depends(get_db),
+):
+    row = db.execute(
+        "SELECT id, username FROM users WHERE id = ?", (user_id,)
+    ).fetchone()
+
+    if row is None:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    return {"id": row["id"], "username": row["username"]}
 
 #Logout
 @app.post("/logout")
