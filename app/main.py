@@ -1,10 +1,11 @@
 from fastapi import FastAPI, Depends, Form, Request, HTTPException
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, HTMLResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 from .database import initialize_db, get_db
-import sqlite3
+import sqlite3, hashlib, hmac, os
+import logging
 
 app = FastAPI()
 app.add_middleware(SessionMiddleware, secret_key="aero") #Session cookie for login
@@ -12,7 +13,30 @@ templates = Jinja2Templates(directory="app/templates")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 initialize_db()
 
-#Login access
+#Logging security events to security.log in root directory
+logging.basicConfig(
+    filename="security.log", level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(message)s"
+)
+security_log = logging.getLogger("security")
+
+#Hash method with PBKDF2 sha256 and random salt
+def hash_password(password:str) -> str:
+    salt = os.urandom(16)
+    hashed = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 600000)
+    return salt.hex() + "$" + hashed.hex()
+
+def verify_password(password: str, stored: str) -> bool:
+    try:
+        salt_hex, hash_hex = stored.split("$")
+    except ValueError:
+        return False
+    salt = bytes.fromhex(salt_hex)
+    hashed = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 600000)
+    return hmac.compare_digest(hashed.hex(), hash_hex)
+
+
+#Login access check
 class NotLoggedIn(Exception):
     pass
 
@@ -50,11 +74,23 @@ def home(req: Request, user=Depends(get_current_user), db: sqlite3.Connection = 
 #Creating forum posts
 @app.post("/posts")
 def create_post(
+    req: Request,
     title: str = Form(...),
     body: str = Form(...),
     user=Depends(get_current_user),
     db: sqlite3.Connection = Depends(get_db),
 ):
+    if len(title) > 100 or len(body) > 1500:
+        security_log.warning(
+            "Potential post spam from user '%s' at '%s'",
+            user["username"], req.client.host
+        )
+        return HTMLResponse(
+            "<p>Post title must be under 100 characters and body must be under 1500 characters</p>"
+            "<a href='/'>Back</a>",
+            status_code=400
+        )
+
     db.execute(
         "INSERT INTO posts (user_id, title, body) VALUES (?, ?, ?)",
         (user["id"], title, body),
@@ -114,11 +150,22 @@ def delete_post(
 #Create comments
 @app.post("/posts/{post_id}/comments")
 def create_comment(
+    req: Request,
     post_id: int,
     body: str = Form(...),
     user=Depends(get_current_user),
     db: sqlite3.Connection = Depends(get_db),
 ):
+    if len(body) > 500:
+        security_log.warning(
+            "Potential comment spam from user '%s' at '%s'", 
+            user["username"], req.client.host
+        )
+        return HTMLResponse(
+            "<p>Comment must be under 500 characters</p>"
+            "<a href='/'>Back</a>",
+            status_code=400
+        )
     db.execute(
         "INSERT INTO comments (post_id, user_id, body) VALUES (?, ?, ?)",
         (post_id, user["id"], body),
@@ -158,10 +205,16 @@ def register(
     password: str = Form(...),
     db: sqlite3.Connection = Depends(get_db)
 ):
+    if len(password) < 8:
+        return templates.TemplateResponse(
+            req, "register.html",
+            {"error": "Password must be 8 characters minimum"},
+            status_code=400
+        )
     try:
         db.execute(
             "INSERT INTO users(username, email, password_hash) VALUES (?, ?, ?)",
-            (username, email, password)
+            (username, email, hash_password(password))
     )
         db.commit()
     except sqlite3.IntegrityError:
@@ -188,13 +241,19 @@ def login(
         "SELECT * FROM users WHERE username = ?", (username,)
     ).fetchone()
 
-    if user is None or user["password_hash"] != password:
+    if user is None or not verify_password(password, user["password_hash"]):
+        security_log.warning(
+            "User '%s' failed to login from '%s'", username, req.client.host
+        )
         return templates.TemplateResponse(
             req, "login.html",
             {"error": "Invalid username or password."},
             status_code=401
         )
-
+    
+    security_log.info(
+        "User '%s' succesfully logged in from '%s'", username, req.client.host
+    )
     req.session["user_id"] = user["id"]
     return RedirectResponse("/", status_code=303)
 
