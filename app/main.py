@@ -302,22 +302,6 @@ def profile(
         req, "profile.html", {"user": user, "posts": posts, "comments": comments}
     )
 
-#User API
-@app.get("/api/users/{user_id}")
-def get_user_api(
-    user_id: int,
-    user=Depends(get_current_user),
-    db: sqlite3.Connection = Depends(get_db),
-):
-    row = db.execute(
-        "SELECT id, username FROM users WHERE id = ?", (user_id,)
-    ).fetchone()
-
-    if row is None:
-        raise HTTPException(status_code=404, detail="User not found")
-
-    return {"id": row["id"], "username": row["username"]}
-
 #Logout
 @app.post("/logout")
 def logout(req: Request):
